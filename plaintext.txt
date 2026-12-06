@@ -1,0 +1,99 @@
+ai-security-platform/
+├── .github/
+│   └── workflows/
+│       ├── ci-backend.yml          # Chạy Pytest, Bandit, Semgrep, pip-audit
+│       └── ci-frontend.yml         # Lint & build React TS
+├── docs/
+│   ├── architecture.md             # Sơ đồ kiến trúc tổng thể & luồng dữ liệu
+│   └── threat-model.md             # Chi tiết Threat Model (T01 -> T08)
+├── infra/
+│   ├── docker-compose.yml          # Chạy chung PostgreSQL, Qdrant, Backend, Frontend
+│   ├── postgres/
+│   │   └── init.sql                # Khởi tạo DB riêng cho secure_agent và aiguard_soc
+│   └── qdrant/
+│       └── config.yaml
+├── packages/
+│   └── shared-schemas/             # (Tùy chọn) Chuẩn hóa schema event gửi từ SecureAgent sang AIGuard SOC
+│       └── security_event.py
+│
+├── projects/
+│   ├── 01-secure-agent/            # PROJECT 01: AgentShield (AI Agent Security)
+│   │   ├── backend/
+│   │   │   ├── app/
+│   │   │   │   ├── api/            # Security Gateway (Auth, Rate Limit, Input Validation)
+│   │   │   │   │   ├── deps.py     # Dependency injection (RBAC, DB session, Current User)
+│   │   │   │   │   └── v1/
+│   │   │   │   │       ├── chat.py         # Endpoint tương tác với Agent
+│   │   │   │   │       ├── approvals.py    # API phê duyệt hành động rủi ro (Human-in-the-loop)
+│   │   │   │   │       └── admin.py        # Quản lý policy, RBAC, audit logs
+│   │   │   │   ├── agent/          # Agent Runtime (PydanticAI)
+│   │   │   │   │   ├── core.py     # Khởi tạo PydanticAI Agent & System Instructions
+│   │   │   │   │   └── prompts.py  # Quản lý prompt template tách biệt khỏi dữ liệu user
+│   │   │   │   ├── security/       # Security Engine & Tool Authorization Layer
+│   │   │   │   │   ├── injection.py        # Phát hiện Direct/Indirect Prompt Injection (T01, T02)
+│   │   │   │   │   ├── pii_masking.py      # Che dữ liệu nhạy cảm đầu vào/đầu ra (T04)
+│   │   │   │   │   ├── rbac.py             # Kiểm tra quyền user & role (T03, T05)
+│   │   │   │   │   ├── tool_authz.py       # Allowlist & kiểm tra quyền trước khi gọi tool (T06, T07)
+│   │   │   │   │   └── approval_workflow.py# Cơ chế tạm dừng & chờ duyệt hành động nguy hiểm
+│   │   │   │   ├── tools/          # Tool Sandbox (Các công cụ được bọc lớp kiểm soát)
+│   │   │   │   │   ├── sandbox.py          # Wrapper cưỡng chế kiểm tra quyền trước khi chạy tool
+│   │   │   │   │   ├── file_reader.py      # Tool đọc tài liệu (có kiểm soát phạm vi)
+│   │   │   │   │   └── db_query.py         # Tool truy vấn dữ liệu an toàn
+│   │   │   │   ├── audit/          # Audit Service (Chống sửa đổi log - T08)
+│   │   │   │   │   ├── logger.py           # Ghi nhận sự kiện (hash-chaining/append-only)
+│   │   │   │   │   └── exporter.py         # Đẩy security events sang AIGuard SOC
+│   │   │   │   ├── models/         # SQLAlchemy / SQLModel models (Users, Roles, Sessions, AuditLogs, Approvals)
+│   │   │   │   ├── schemas/        # Pydantic schemas (Request/Response validation)
+│   │   │   │   ├── core/           # Config, Security (JWT/API Keys), Database connection
+│   │   │   │   └── main.py         # Entrypoint FastAPI
+│   │   │   ├── tests/
+│   │   │   │   ├── security/       # Red-teaming tests (giả lập T01 -> T08)
+│   │   │   │   └── unit/
+│   │   │   ├── Dockerfile
+│   │   │   └── requirements.txt
+│   │   └── frontend/               # Giao diện Chat Agent + Dashboard phê duyệt & xem Audit
+│   │       ├── src/
+│   │       │   ├── components/
+│   │       │   ├── pages/          # ChatUI, ApprovalQueue, SecurityLogs
+│   │       │   └── services/
+│   │       ├── package.json
+│   │       └── Dockerfile
+│   │
+│   └── 02-aiguard-soc/             # PROJECT 02: AIGuard SOC (Monitoring & Incident Response)
+│       ├── backend/
+│       │   ├── app/
+│       │   │   ├── api/
+│       │   │   │   └── v1/
+│       │   │   │       ├── ingest.py       # Nhận log/events từ SecureAgent & các nguồn AI khác
+│       │   │   │       ├── incidents.py    # Quản lý Incident, cập nhật trạng thái điều tra
+│       │   │   │       ├── rules.py        # Cấu hình luật phát hiện bất thường
+│       │   │   │       └── copilot.py      # API hỏi đáp RAG hỗ trợ điều tra & xuất báo cáo
+│       │   │   ├── ingestion/      # Chuẩn hóa dữ liệu (Normalization)
+│       │   │   │   ├── parser.py           # Parse log từ nhiều định dạng về chuẩn chung
+│       │   │   │   └── enricher.py         # Làm giàu dữ liệu sự kiện (IP, User context, Risk score)
+│       │   │   ├── detection/      # Rule Engine & Correlation
+│       │   │   │   ├── rule_engine.py      # Đánh giá sự kiện theo luật (YAML/JSON rules)
+│       │   │   │   ├── rules_catalog/      # Định nghĩa các rule (vd: brute-force prompt injection)
+│       │   │   │   └── correlator.py       # Gom nhóm các events liên quan thành Incident
+│       │   │   ├── rag/            # RAG hỗ trợ điều tra sự cố
+│       │   │   │   ├── vector_store.py     # Kết nối Qdrant (lưu Playbooks, Threat Intel, CVE)
+│       │   │   │   ├── retriever.py        # Truy xuất tài liệu liên quan đến Incident
+│       │   │   │   └── report_generator.py # Sinh báo cáo sự cố dựa trên bằng chứng (Evidence-based)
+│       │   │   ├── models/         # DB Models (SecurityEvents, Incidents, Rules, Reports)
+│       │   │   ├── schemas/        # Pydantic Schemas
+│       │   │   ├── core/           # Config, DB, Qdrant client
+│       │   │   └── main.py
+│       │   ├── knowledge_base/     # Tài liệu mẫu nạp vào Qdrant (IR Playbooks, OWASP LLM Top 10)
+│       │   ├── tests/
+│       │   ├── Dockerfile
+│       │   └── requirements.txt
+│       └── frontend/               # Cyber Security Monitoring Dashboard
+│           ├── src/
+│           │   ├── components/     # Charts, Timeline, Severity Badges, Evidence Viewer
+│           │   ├── pages/          # OverviewDashboard, IncidentDetail, RuleManager, InvestigationRAG
+│           │   └── services/
+│           ├── package.json
+│           └── Dockerfile
+│
+├── .gitignore
+└── README.md

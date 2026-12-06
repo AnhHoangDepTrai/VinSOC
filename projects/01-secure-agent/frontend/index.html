@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Content-Security-Policy (Defense-in-Depth XSS Mitigation):
+      - Chỉ cho phép script từ cùng nguồn ('self'), cấm hoàn toàn <object>/<embed>.
+      - Lưu ý: Khi deploy production qua Nginx/FastAPI cần gửi thêm header HTTP
+        `frame-ancestors 'none'` và `X-Content-Type-Options: nosniff`.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:8001 http://127.0.0.1:8001; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AgentShield — AI Agent Security Gateway</title>
+  </head>
+  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/errorboundary.tsx","./src/components/layout.tsx","./src/components/securitybadges.tsx","./src/pages/approvalqueue.tsx","./src/pages/chatui.tsx","./src/pages/securitylogs.tsx","./src/services/api.ts","./src/types/security.ts","./src/utils/sanitize.ts"],"version":"5.6.3"}
