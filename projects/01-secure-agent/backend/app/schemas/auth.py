@@ -1,4 +1,4 @@
-"""Pydantic schemas for authentication, users, and RBAC roles."""
+"""Pydantic Schemas cho xác thực JWT, quản lý tài khoản và vai trò RBAC (A06)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class RoleRead(BaseModel):
-    """Public representation of an RBAC role and its tool allowlist."""
+    """Thông tin công khai của vai trò RBAC cùng danh sách tool allowlist."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -21,7 +21,7 @@ class RoleRead(BaseModel):
 
 
 class UserRead(BaseModel):
-    """Safe user representation (never exposes hashed_password)."""
+    """Thông tin người dùng trả về client (TUYỆT ĐỐI không lộ `hashed_password` — S08)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -34,7 +34,7 @@ class UserRead(BaseModel):
 
 
 class UserCreate(BaseModel):
-    """Admin-only user provisioning payload."""
+    """Payload tạo tài khoản mới dành riêng cho Admin (`extra='forbid'` chống Mass Assignment)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -45,7 +45,7 @@ class UserCreate(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    """Credentials submitted to obtain a JWT access token."""
+    """Thông tin đăng nhập để đổi lấy JWT access token."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -54,7 +54,7 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """JWT access token response returned on successful authentication."""
+    """Phản hồi chứa JWT access token và hồ sơ người dùng sau khi xác thực thành công."""
 
     access_token: str
     token_type: str = "bearer"  # noqa: S105

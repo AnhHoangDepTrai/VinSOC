@@ -1,4 +1,4 @@
-"""Pydantic schemas for Human-in-the-Loop high-risk tool approval workflows."""
+"""Pydantic Schemas cho quy trình phê duyệt tác vụ rủi ro cao Human-in-the-Loop (T07)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ApprovalRead(BaseModel):
-    """Detailed view of a tool approval ticket."""
+    """Chi tiết vé phê duyệt bao gồm `arguments_hash` SHA-256 chống TOCTOU."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -32,7 +32,7 @@ class ApprovalRead(BaseModel):
 
 
 class ApprovalDecisionRequest(BaseModel):
-    """Payload submitted by an Admin/Security Analyst to approve or reject a ticket."""
+    """Payload ký duyệt hoặc từ chối vé từ Admin/SOC Analyst (bắt buộc nhập lý do >= 3 ký tự)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -41,7 +41,7 @@ class ApprovalDecisionRequest(BaseModel):
 
 
 class ApprovalListResponse(BaseModel):
-    """Paginated listing of approval tickets."""
+    """Danh sách vé phê duyệt có phân trang cho màn hình `ApprovalQueue`."""
 
     total: int
     items: list[ApprovalRead]

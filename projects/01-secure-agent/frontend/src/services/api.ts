@@ -445,6 +445,32 @@ function simulatePreviewChat(request: ChatRequest, currentUser: UserRead): ChatR
 }
 
 export const agentShieldApi = {
+  async login(username: string, password: string): Promise<UserRead> {
+    const cleanUser = sanitizeTextInput(username, 64);
+    if (!cleanUser || !password) {
+      throw new Error('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
+    }
+    const res = await httpClient.post<{
+      access_token: string;
+      token_type: string;
+      expires_in_seconds: number;
+      user: UserRead;
+    }>('/auth/login', { username: cleanUser, password });
+    // Lưu JWT thuần trong RAM (tuyệt đối không chạm localStorage/sessionStorage — chống XSS)
+    setAccessToken(res.data.access_token);
+    return res.data.user;
+  },
+
+  async logout(): Promise<void> {
+    try {
+      if (getAccessToken()) {
+        await httpClient.post('/auth/logout');
+      }
+    } finally {
+      clearSessionAuth();
+    }
+  },
+
   async sendChat(payload: ChatRequest, currentUser: UserRead): Promise<ApiResult<ChatResponse>> {
     const sanitizedMessage = sanitizeTextInput(payload.message, 8000);
     if (!sanitizedMessage) {

@@ -1,4 +1,4 @@
-"""ORM model for Human-in-the-Loop high-risk tool approvals (T06, T07)."""
+"""ORM Model cho vé phê duyệt Human-in-the-Loop đối với công cụ rủi ro cao (T06, T07)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _utcnow() -> datetime:
 
 
 class ToolRiskLevel(StrEnum):
-    """Risk classification assigned to every sandboxed tool decorator."""
+    """Phân loại mức độ rủi ro gắn trên decorator `@require_tool_auth` của mỗi công cụ."""
 
     LOW = "low"
     MEDIUM = "medium"
@@ -27,7 +27,7 @@ class ToolRiskLevel(StrEnum):
 
 
 class ApprovalStatus(StrEnum):
-    """Lifecycle states of a high-risk tool execution request."""
+    """Các trạng thái vòng đời của một yêu cầu phê duyệt tác vụ rủi ro cao."""
 
     PENDING = "pending"
     APPROVED = "approved"
@@ -37,12 +37,12 @@ class ApprovalStatus(StrEnum):
 
 
 class ToolApproval(Base):
-    """Cryptographically bound Human-in-the-Loop approval ticket.
+    """Vé phê duyệt Human-in-the-Loop gắn ràng buộc mật mã chống TOCTOU & Replay (T07).
 
-    Security hardening against TOCTOU & Replay attacks:
-    - `arguments_hash` binds (requester_id, tool_name, canonical_arguments) via SHA-256.
-    - `expires_at` enforces short-lived approval windows.
-    - `consumed_at` ensures an approved ticket can only be executed ONCE.
+    Why:
+    - `arguments_hash`: băm SHA-256 `(requester_id, tool_name, canonical_args)` chống tráo tham số.
+    - `expires_at`: giới hạn cửa sổ hiệu lực ngắn (TTL mặc định 15 phút).
+    - `consumed_at`: bảo đảm vé đã duyệt chỉ được tiêu thụ ĐÚNG 1 LẦN (chống Replay Attack).
     """
 
     __tablename__ = "tool_approvals"
@@ -94,7 +94,7 @@ class ToolApproval(Base):
         arguments_hash: str,
         now: datetime | None = None,
     ) -> bool:
-        """Verify ticket matches exact caller/tool/args hash, is approved, unexpired, and unused."""
+        """Kiểm tra vé đã duyệt, còn hạn, chưa tiêu thụ và khớp đúng caller/tool/arguments_hash."""
         current = now or _utcnow()
         expires = (
             self.expires_at.replace(tzinfo=UTC)

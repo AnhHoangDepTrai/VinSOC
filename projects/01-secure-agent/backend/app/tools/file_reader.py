@@ -18,8 +18,8 @@ Các lớp phòng thủ áp dụng:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
+from pydantic_ai import RunContext
 from security_event import EventCategory, EventDecision, EventSeverity, ThreatID
 
 from app.models.approval import ToolRiskLevel
@@ -100,7 +100,7 @@ def _resolve_jailed_path(sandbox_root: Path, relative_path: str) -> Path:
 
 
 @require_tool_auth(risk_level=ToolRiskLevel.MEDIUM, tool_name="file_reader")
-async def read_sandboxed_file(ctx: Any, relative_path: str) -> str:
+async def read_sandboxed_file(ctx: RunContext[ToolExecutionDeps], relative_path: str) -> str:
     """Đọc tệp văn bản trong thư mục sandbox, quét T02 Indirect Injection và che PII (T04)."""
     deps: ToolExecutionDeps = extract_tool_deps(ctx)
     target_file = _resolve_jailed_path(deps.settings.resolved_sandbox_docs_dir, relative_path)

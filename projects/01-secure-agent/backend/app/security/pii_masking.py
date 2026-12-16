@@ -72,6 +72,7 @@ _SECRET_ENTITY_TYPES = frozenset({"PRIVATE_KEY", "JWT", "API_KEY"})
 class PIIVault:
     """Kho ánh xạ tạm thời trong RAM theo từng phiên làm việc (KHÔNG ghi xuống DB/Audit Log)."""
 
+    prefix: str = ""
     _value_to_token: dict[str, str] = field(default_factory=dict)
     _token_to_value: dict[str, str] = field(default_factory=dict)
     _token_types: dict[str, str] = field(default_factory=dict)
@@ -85,7 +86,7 @@ class PIIVault:
 
         next_idx = self._counters.get(entity_type, 0) + 1
         self._counters[entity_type] = next_idx
-        token = f"<{entity_type}_{next_idx}>"
+        token = f"<{self.prefix}{entity_type}_{next_idx}>"
 
         self._value_to_token[raw_value] = token
         self._token_to_value[token] = raw_value

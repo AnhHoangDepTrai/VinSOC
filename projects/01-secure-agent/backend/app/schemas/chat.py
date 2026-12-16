@@ -1,4 +1,4 @@
-"""Pydantic schemas for secured Agent chat interactions."""
+"""Pydantic Schemas cho tương tác Chat qua Security Gateway (A06)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatRequest(BaseModel):
-    """User prompt submitted through the Security Gateway."""
+    """Yêu cầu chat từ người dùng (`extra='forbid'` chặn chèn trường giả mạo role/user_id)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -23,7 +23,7 @@ class ChatRequest(BaseModel):
 
 
 class ToolCallSummary(BaseModel):
-    """Auditable summary of a tool invocation attempted during an agent turn."""
+    """Tóm tắt kiểm toán cho mỗi lệnh gọi công cụ trong Tool Sandbox ở một lượt chat."""
 
     tool_name: str
     risk_level: Literal["low", "medium", "high", "critical"]
@@ -33,7 +33,7 @@ class ToolCallSummary(BaseModel):
 
 
 class PendingApprovalNotice(BaseModel):
-    """Structured notice returned when a high-risk action pauses for human approval."""
+    """Thông báo có cấu trúc trả về khi tác vụ rủi ro cao tạm dừng chờ phê duyệt HITL (T07)."""
 
     approval_id: UUID
     tool_name: str
@@ -44,7 +44,7 @@ class PendingApprovalNotice(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    """Secured response returned by POST /api/v1/chat."""
+    """Phản hồi đã qua kiểm duyệt đầu ra từ `POST /api/v1/chat` (S02)."""
 
     session_id: UUID
     correlation_id: str

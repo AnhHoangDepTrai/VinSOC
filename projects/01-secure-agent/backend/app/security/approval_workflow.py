@@ -224,12 +224,27 @@ class ApprovalWorkflowService:
                 "Tool arguments hash mismatch: parameters were modified after approval (TOCTOU)."
             )
 
-        # Chốt 7: Tiêu thụ một lần (Atomic single-use consumption)
-        ticket.status = ApprovalStatus.CONSUMED.value
-        ticket.consumed_at = now
-        await session.flush()
+        # Chốt 7: Tiêu thụ một lần NGUYÊN TỬ (Compare-And-Swap ở tầng DB chống race condition)
+        consume_stmt = (
+            update(ToolApproval)
+            .where(
+                ToolApproval.id == approval_id,
+                ToolApproval.requester_id == requester_id,
+                ToolApproval.tool_name == tool_name,
+                ToolApproval.arguments_hash == expected_hash,
+                ToolApproval.status == ApprovalStatus.APPROVED.value,
+                ToolApproval.consumed_at.is_(None),
+            )
+            .values(status=ApprovalStatus.CONSUMED.value, consumed_at=now)
+        )
+        res = await session.execute(consume_stmt)
+        if int(res.rowcount or 0) != 1:
+            raise ApprovalVerificationError(
+                "Approval ticket was concurrently consumed (replay attack blocked)."
+            )
         if auto_commit:
             await session.commit()
+        await session.refresh(ticket)
         return ticket
 
     async def expire_stale_approvals(self, session: AsyncSession) -> int:

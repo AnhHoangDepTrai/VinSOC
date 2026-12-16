@@ -1,4 +1,4 @@
-"""ORM models for RBAC Roles, Users, and Chat Sessions."""
+"""ORM Models cho vai trò RBAC (`Role`), tài khoản (`User`) và phiên hội thoại (`ChatSession`)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _utcnow() -> datetime:
 
 
 class RoleName(StrEnum):
-    """Built-in RBAC roles enforced across API Gateway and Tool Sandbox."""
+    """4 vai trò RBAC chuẩn áp dụng xuyên suốt API Gateway và Tool Sandbox."""
 
     ADMIN = "admin"
     SECURITY_ANALYST = "security_analyst"
@@ -26,7 +26,7 @@ class RoleName(StrEnum):
 
 
 class Role(Base):
-    """RBAC Role defining tool allowlists and gateway permissions (T03, T05, T06)."""
+    """Vai trò RBAC chứa danh sách tool allowlist và tập quyền nguyên tử (T03, T05, T06)."""
 
     __tablename__ = "roles"
 
@@ -43,7 +43,7 @@ class Role(Base):
 
 
 class User(Base):
-    """Authenticated principal interacting with AgentShield."""
+    """Tài khoản đã xác thực tương tác với AgentShield (mật khẩu luôn lưu dạng Argon2id)."""
 
     __tablename__ = "users"
 
@@ -70,7 +70,7 @@ class User(Base):
 
 
 class ChatSession(Base):
-    """Conversation session tracked per user for correlation and incident containment."""
+    """Phiên hội thoại gắn theo từng user để truy vết tấn công và cách ly khi bị xâm nhập."""
 
     __tablename__ = "chat_sessions"
 

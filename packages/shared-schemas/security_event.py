@@ -1,8 +1,8 @@
-"""Standardized cross-project security event schema (Project 01 <-> Project 02).
+"""Hợp đồng sự kiện bảo mật chuẩn hóa dùng chung giữa Project 01 và Project 02.
 
-This module is the single source of truth shared between:
-- Project 01 (AgentShield): produces and exports tamper-evident security events.
-- Project 02 (AIGuard SOC): ingests, normalizes, correlates, and investigates events.
+Single Source of Truth (P03):
+- Project 01 (AgentShield): sinh và đẩy sự kiện bảo mật có liên kết chuỗi băm SHA-256.
+- Project 02 (AIGuard SOC): tiếp nhận (`POST /api/v1/ingest`), tương quan và điều tra sự cố.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class EventSeverity(StrEnum):
-    """Normalized severity levels aligned with SIEM/SOC triage workflows."""
+    """Mức độ nghiêm trọng chuẩn hóa phục vụ phân loại cảnh báo SIEM/SOC."""
 
     INFO = "info"
     LOW = "low"
@@ -28,7 +28,7 @@ class EventSeverity(StrEnum):
 
 
 class EventCategory(StrEnum):
-    """High-level security telemetry categories."""
+    """Nhóm phân loại sự kiện bảo mật cốt lõi."""
 
     AUTHENTICATION = "authentication"
     AUTHORIZATION = "authorization"
@@ -42,7 +42,7 @@ class EventCategory(StrEnum):
 
 
 class EventDecision(StrEnum):
-    """Outcome enforced by AgentShield's security gateway or tool sandbox."""
+    """Quyết định cưỡng chế bởi Security Gateway hoặc Tool Sandbox."""
 
     ALLOW = "allow"
     DENY = "deny"
@@ -52,7 +52,7 @@ class EventDecision(StrEnum):
 
 
 class ThreatID(StrEnum):
-    """Threat taxonomy mapped to docs/threat-model.md (T01 -> T08)."""
+    """Danh mục mã mối đe dọa ánh xạ trực tiếp với Threat Model (T01 -> T08)."""
 
     T01_DIRECT_PROMPT_INJECTION = "T01"
     T02_INDIRECT_PROMPT_INJECTION = "T02"
@@ -65,7 +65,7 @@ class ThreatID(StrEnum):
 
 
 class ActorContext(BaseModel):
-    """Identity and network context of the caller triggering the event."""
+    """Ngữ cảnh định danh và địa chỉ mạng của chủ thể phát sinh sự kiện."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -78,7 +78,7 @@ class ActorContext(BaseModel):
 
 
 class ToolExecutionContext(BaseModel):
-    """Structured metadata when an event involves a sandboxed agent tool."""
+    """Thông tin có cấu trúc khi sự kiện liên quan đến thực thi công cụ trong Sandbox."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -95,7 +95,7 @@ class ToolExecutionContext(BaseModel):
 
 
 def canonical_json_dumps(data: Any) -> str:
-    """Serialize data into deterministic canonical JSON for SHA-256 hashing."""
+    """Tuần tự hóa JSON chuẩn tắc (sort_keys, không khoảng trắng thừa) để băm SHA-256 nhất quán."""
     return json.dumps(
         data,
         sort_keys=True,
@@ -106,12 +106,12 @@ def canonical_json_dumps(data: Any) -> str:
 
 
 def compute_sha256_hex(payload: str) -> str:
-    """Compute lowercase hexadecimal SHA-256 hash of a UTF-8 string."""
+    """Tính mã băm SHA-256 dạng chuỗi thập lục phân chữ thường từ chuỗi UTF-8."""
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class SecurityEvent(BaseModel):
-    """Canonical security event exchanged between AgentShield (01) and AIGuard SOC (02)."""
+    """Sự kiện bảo mật chuẩn trao đổi giữa AgentShield (01) và AIGuard SOC (02)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -137,7 +137,7 @@ class SecurityEvent(BaseModel):
     actor: ActorContext = Field(default_factory=ActorContext)
     tool: ToolExecutionContext | None = None
 
-    # Cryptographic link back to Project 01's append-only hash-chained audit table
+    # Liên kết mật mã đối chiếu ngược về bảng `audit_logs` bất biến của Project 01 (T08)
     audit_sequence_no: int | None = Field(default=None, ge=1)
     audit_prev_hash: str | None = Field(default=None, min_length=64, max_length=64)
     audit_current_hash: str | None = Field(default=None, min_length=64, max_length=64)
@@ -150,16 +150,16 @@ class SecurityEvent(BaseModel):
     @field_validator("timestamp")
     @classmethod
     def ensure_utc_timestamp(cls, value: datetime) -> datetime:
-        """Normalize naive timestamps to UTC and preserve timezone awareness."""
+        """Chuẩn hóa mọi timestamp về dạng timezone-aware UTC."""
         if value.tzinfo is None:
             return value.replace(tzinfo=UTC)
         return value.astimezone(UTC)
 
     def canonical_audit_payload(self) -> str:
-        """Return canonical JSON representation of immutable fields for hash chaining.
+        """Trả về JSON chuẩn tắc của các trường bất biến phục vụ tính chuỗi băm SHA-256.
 
-        Excludes audit_prev_hash / audit_current_hash themselves so the hash can be
-        independently recomputed and verified by both Project 01 and Project 02.
+        Why: Loại trừ chính `audit_prev_hash` và `audit_current_hash` để cả Project 01 và Project 02
+        đều có thể tự tính lại và xác minh độc lập tính toàn vẹn sự kiện.
         """
         core = self.model_dump(
             mode="json",
@@ -169,7 +169,7 @@ class SecurityEvent(BaseModel):
 
 
 class IngestEventBatch(BaseModel):
-    """Batch ingestion envelope accepted by Project 02 POST /api/v1/ingest."""
+    """Gói truyền lô sự kiện bảo mật gửi tới `POST /api/v1/ingest` của Project 02."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -177,7 +177,7 @@ class IngestEventBatch(BaseModel):
 
 
 class IngestResponse(BaseModel):
-    """Standard acknowledgement returned by Project 02 ingestion endpoint."""
+    """Phản hồi xác nhận tiếp nhận tiêu chuẩn từ endpoint ingest của Project 02."""
 
     model_config = ConfigDict(extra="forbid")
 

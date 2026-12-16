@@ -12,6 +12,8 @@ import {
   CheckSquare,
   FileSearch,
   Lock,
+  LogIn,
+  LogOut,
   MessageSquareCode,
   ShieldCheck,
   UserCheck,
@@ -20,7 +22,10 @@ import type { RoleName, UserRead } from '../types/security';
 
 interface LayoutProps {
   currentUser: UserRead;
+  isAuthenticatedLive: boolean;
   onSwitchPreviewRole: (role: RoleName) => void;
+  onOpenLogin: () => void;
+  onLogout: () => void;
   isPreviewMode: boolean;
   children: React.ReactNode;
 }
@@ -48,7 +53,10 @@ const NAV_ITEMS = [
 
 export function Layout({
   currentUser,
+  isAuthenticatedLive,
   onSwitchPreviewRole,
+  onOpenLogin,
+  onLogout,
   isPreviewMode,
   children,
 }: LayoutProps) {
@@ -106,24 +114,54 @@ export function Layout({
           </div>
 
           <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-300 mb-2">
-              <UserCheck className="w-3.5 h-3.5 text-sky-400" />
-              Vai trò mô phỏng RBAC
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-300 mb-2">
+              <span className="flex items-center gap-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-sky-400" />
+                {isAuthenticatedLive ? 'Phiên JWT đang xác thực' : 'Vai trò mô phỏng RBAC'}
+              </span>
             </div>
-            <select
-              aria-label="Chọn vai trò RBAC"
-              value={currentUser.role.name}
-              onChange={(e) => onSwitchPreviewRole(e.target.value as RoleName)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="admin">admin (Toàn quyền + Duyệt HITL)</option>
-              <option value="security_analyst">security_analyst (file_reader + db_query)</option>
-              <option value="standard_user">standard_user (Chỉ file_reader)</option>
-              <option value="auditor">auditor (Chỉ đọc & Verify Audit)</option>
-            </select>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              User: <span className="font-mono text-slate-300">{currentUser.username}</span>
-            </p>
+            {isAuthenticatedLive ? (
+              <div className="space-y-2">
+                <div className="text-xs font-mono text-emerald-300">
+                  {currentUser.username} ({currentUser.role.name})
+                </div>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Đăng xuất &amp; Thu hồi JWT
+                </button>
+              </div>
+            ) : (
+              <>
+                <select
+                  aria-label="Chọn vai trò RBAC"
+                  value={currentUser.role.name}
+                  onChange={(e) => onSwitchPreviewRole(e.target.value as RoleName)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="admin">admin (Toàn quyền + Duyệt HITL)</option>
+                  <option value="security_analyst">security_analyst (file_reader + db_query)</option>
+                  <option value="standard_user">standard_user (Chỉ file_reader)</option>
+                  <option value="auditor">auditor (Chỉ đọc & Verify Audit)</option>
+                </select>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>
+                    User: <span className="font-mono text-slate-300">{currentUser.username}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenLogin}
+                    className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-semibold"
+                  >
+                    <LogIn className="w-3 h-3" />
+                    Đăng nhập thật
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </aside>
@@ -153,7 +191,7 @@ export function Layout({
             {isPreviewMode ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                Sandbox Preview (Chờ Backend Chặng 4)
+                Sandbox Preview (Backend Offline)
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">

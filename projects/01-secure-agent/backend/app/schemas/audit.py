@@ -1,4 +1,4 @@
-"""Pydantic schemas for tamper-evident Audit Log queries and chain verification (T08)."""
+"""Pydantic Schemas cho truy vấn Audit Log, kiểm chứng chuỗi băm (T08) và cập nhật Policy."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class AuditLogRead(BaseModel):
-    """Read-only view of an immutable hash-chained audit record."""
+    """Bản ghi Audit Log chỉ-đọc kèm `prev_hash` và `current_hash`."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -37,14 +37,14 @@ class AuditLogRead(BaseModel):
 
 
 class AuditLogListResponse(BaseModel):
-    """Paginated response of audit log entries."""
+    """Danh sách Audit Log có phân trang cho màn hình `SecurityLogs`."""
 
     total: int
     items: list[AuditLogRead]
 
 
 class AuditChainViolation(BaseModel):
-    """Detailed diagnostic when hash-chain verification detects tampering or deletion."""
+    """Chi tiết dấu hiệu giả mạo hoặc xóa dòng phát hiện bởi `verify_chain()`."""
 
     sequence_no: int
     audit_log_id: UUID | None = None
@@ -54,7 +54,7 @@ class AuditChainViolation(BaseModel):
 
 
 class ChainVerificationResult(BaseModel):
-    """Result returned by GET /api/v1/admin/audit/verify (T08)."""
+    """Kết quả kiểm chứng toàn vẹn 5 lớp trả về từ `GET /api/v1/admin/audit/verify` (T08)."""
 
     is_valid: bool
     checked_records: int = Field(..., ge=0)
@@ -66,7 +66,7 @@ class ChainVerificationResult(BaseModel):
 
 
 class RolePolicyUpdateRequest(BaseModel):
-    """Admin request to update a role's tool allowlist or permissions."""
+    """Yêu cầu cập nhật danh sách tool allowlist và quyền RBAC của một vai trò."""
 
     model_config = ConfigDict(extra="forbid")
 

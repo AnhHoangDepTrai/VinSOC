@@ -1,4 +1,4 @@
-"""Application configuration with strict security validation."""
+"""Cấu hình ứng dụng có kiểm định bảo mật chặt chẽ (P08, S07)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ _ALLOWED_JWT_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
 
 
 class Settings(BaseSettings):
-    """Typed runtime settings loaded from environment variables or .env file."""
+    """Cấu hình runtime nạp từ biến môi trường / file `.env`, cấm secret yếu ở production."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -32,7 +32,7 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
 
-    # Authentication & Cryptography (ephemeral CSPRNG key in dev/test; env required in prod)
+    # Xác thực & Mật mã (tự sinh khóa CSPRNG tạm khi dev/test; bắt buộc đặt qua env ở production)
     jwt_secret_key: str = Field(
         default_factory=lambda: secrets.token_urlsafe(48),
         min_length=32,
@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "agentshield"
     access_token_expire_minutes: int = Field(default=30, ge=5, le=1440)
 
-    # Database (PostgreSQL asyncpg in production, aiosqlite allowed in dev/test)
+    # Cơ sở dữ liệu (Production bắt buộc PostgreSQL asyncpg; dev/test cho phép SQLite aiosqlite)
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/secure_agent"
     db_pool_size: int = Field(default=10, ge=1, le=100)
     db_max_overflow: int = Field(default=20, ge=0, le=200)
@@ -57,17 +57,17 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     groq_api_key: str | None = None
 
-    # Security Controls & Sandboxing
+    # Kiểm soát bảo mật & Sandbox (Jail đọc file, TTL phê duyệt HITL, ngưỡng chặn T01)
     sandbox_allowed_docs_dir: str = "./sandbox_docs"
     approval_ttl_minutes: int = Field(default=15, ge=1, le=1440)
     injection_block_threshold: float = Field(default=0.70, ge=0.1, le=1.0)
 
-    # Tamper-Evident Audit Hash Chaining (T08)
+    # Chuỗi băm Audit chống sửa đổi (T08) — Genesis hash 64 ký tự hex cố định
     audit_genesis_hash: str = (
         "0000000000000000000000000000000000000000000000000000000000000000"
     )
 
-    # Cross-Project SOC Streaming (Project 01 -> Project 02)
+    # Đẩy sự kiện bất đồng bộ sang Project 02 (AIGuard SOC)
     soc_ingest_url: str = "http://localhost:8002/api/v1/ingest"
     soc_api_key: str = "dev-internal-soc-ingest-token"
     soc_export_timeout_seconds: float = Field(default=3.0, ge=0.5, le=30.0)
@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     @field_validator("jwt_algorithm")
     @classmethod
     def validate_jwt_algorithm(cls, value: str) -> str:
-        """Disallow weak or 'none' JWT algorithms."""
+        """Chặn thuật toán JWT yếu hoặc `alg=none` nhằm chống giả mạo chữ ký token."""
         normalized = value.upper()
         if normalized not in _ALLOWED_JWT_ALGORITHMS:
             raise ValueError(
@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     @field_validator("audit_genesis_hash")
     @classmethod
     def validate_genesis_hash(cls, value: str) -> str:
-        """Ensure genesis hash is a valid 64-character lowercase hex SHA-256 digest."""
+        """Bảo đảm Genesis hash là chuỗi hex SHA-256 hợp lệ dài đúng 64 ký tự."""
         normalized = value.lower()
         if len(normalized) != 64:
             raise ValueError("audit_genesis_hash must be exactly 64 hex characters.")
@@ -102,7 +102,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def enforce_production_hardening(self) -> Settings:
-        """Reject unsafe default secrets, SQLite, or debug flags when running in production."""
+        """Từ chối khởi động production nếu còn DEBUG=True, secret mặc định (S07) hoặc SQLite."""
         if self.app_env == "production":
             if self.debug:
                 raise ValueError("DEBUG must be False in production.")
@@ -121,16 +121,16 @@ class Settings(BaseSettings):
 
     @property
     def resolved_sandbox_docs_dir(self) -> Path:
-        """Return absolute resolved root path for the sandboxed file_reader tool."""
+        """Trả về đường dẫn tuyệt đối đã resolve làm gốc Directory Jail cho `file_reader`."""
         return Path(self.sandbox_allowed_docs_dir).resolve()
 
     @property
     def is_sqlite(self) -> bool:
-        """Check whether the configured database URL uses SQLite."""
+        """Kiểm tra cấu hình hiện tại có đang dùng backend SQLite hay không."""
         return self.database_url.startswith("sqlite")
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return cached Settings instance."""
+    """Trả về thể hiện `Settings` đã cache (tránh đọc lặp `.env`)."""
     return Settings()

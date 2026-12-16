@@ -1,4 +1,4 @@
-"""ORM models for strictly append-only Audit Logs (T08) and SOC Export Outbox."""
+"""ORM Models cho bảng `audit_logs` bất biến tuyệt đối (T08) và bảng `audit_export_outbox`."""
 
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ def _utcnow() -> datetime:
 
 
 class AuditImmutabilityError(RuntimeError):
-    """Raised whenever application code attempts to mutate or delete an AuditLog record."""
+    """Ngoại lệ bắn ra khi tầng ứng dụng cố tình UPDATE hoặc DELETE bản ghi `AuditLog`."""
 
 
 class OutboxStatus(StrEnum):
-    """Delivery lifecycle states for async event streaming to Project 02 AIGuard SOC."""
+    """Trạng thái đẩy sự kiện bất đồng bộ từ Outbox sang Project 02 AIGuard SOC."""
 
     PENDING = "pending"
     DELIVERED = "delivered"
@@ -31,14 +31,13 @@ class OutboxStatus(StrEnum):
 
 
 class AuditLog(Base):
-    """Tamper-evident append-only audit log table (T08).
+    """Bảng Audit Log chỉ cho phép thêm mới (append-only) có chuỗi băm SHA-256 (T08).
 
-    Enforced immutable at TWO independent layers:
-    1. Application ORM layer via SQLAlchemy `before_update` & `before_delete` hooks.
-    2. Database engine layer via PostgreSQL/SQLite BEFORE UPDATE/DELETE triggers.
+    Bảo vệ bất biến độc lập ở 2 tầng:
+    1. Tầng ORM: hook `before_update` & `before_delete` chặn mọi sửa/xóa từ code Python.
+    2. Tầng DB: Trigger PostgreSQL/SQLite chặn cả câu SQL thô chạy ngoài ORM.
 
-    Mutable delivery metadata is intentionally isolated into `audit_export_outbox`
-    so `audit_logs` NEVER requires UPDATE statements under any circumstance.
+    Trạng thái gửi/retry được tách sang `audit_export_outbox` để `audit_logs` không bao giờ UPDATE.
     """
 
     __tablename__ = "audit_logs"
@@ -50,11 +49,11 @@ class AuditLog(Base):
     )
     correlation_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
 
-    # Cryptographic hash chain columns (required by GEMINI.md Rule #2)
+    # Hai cột chuỗi băm mật mã SHA-256 (bắt buộc theo GEMINI.md §3.2)
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     current_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
-    # Indexed queryable security fields
+    # Các cột chỉ mục phục vụ lọc nhanh trên Dashboard SecurityLogs
     category: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     action: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     decision: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
@@ -63,14 +62,14 @@ class AuditLog(Base):
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     message: Mapped[str] = mapped_column(Text, nullable=False)
 
-    # Actor & tool dimensions
+    # Thông tin chủ thể & công cụ liên quan đến sự kiện
     actor_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
     actor_username: Mapped[str | None] = mapped_column(String(128), nullable=True)
     actor_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
     session_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
     tool_name: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
 
-    # Exact canonical JSON hashed with prev_hash & sequence_no for deterministic verification
+    # Chuỗi JSON chuẩn tắc nguyên gốc dùng để băm lại và đối chiếu chống shadow-column tampering
     canonical_payload: Mapped[str] = mapped_column(Text, nullable=False)
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
 
@@ -94,10 +93,10 @@ def _prevent_audit_log_orm_delete(_mapper, _connection, _target) -> None:
 
 
 class AuditExportOutbox(Base):
-    """Transactional Outbox guaranteeing reliable async delivery to Project 02 AIGuard SOC.
+    """Transactional Outbox bảo đảm đẩy sự kiện đáng tin cậy sang Project 02 AIGuard SOC.
 
-    Decouples mutable delivery retry state from the immutable `audit_logs` table so SOC
-    outages never block local audit recording and never drop security alerts.
+    Why: Tách riêng trạng thái retry có thể thay đổi khỏi bảng bất biến `audit_logs`, giúp sự cố
+    mạng phía SOC không bao giờ làm rớt cảnh báo hay gián đoạn ghi log cục bộ.
     """
 
     __tablename__ = "audit_export_outbox"

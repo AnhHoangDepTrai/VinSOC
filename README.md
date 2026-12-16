@@ -145,6 +145,6 @@ npm.cmd run build
 - [x] **Chặng 0**: Thiết lập môi trường Python 3.12 / Node 22, `vinsoc-shared-schemas`, CI security tools (`ruff`, `bandit`, `pip-audit`).
 - [x] **Chặng 1**: Shared Schema `security_event.py`, Core Security (Argon2id/PyJWT), Database Async + Trigger bất biến, ORM Models & API Schemas.
 - [x] **Chặng 2**: Tamper-Evident `AuditLogger` (SHA-256 hash chaining + kiểm chứng 5 lớp T08) & `SOCEventExporter` bất đồng bộ (Transactional Outbox + Circuit Breaker).
-- [x] **Chặng 3**: Security Engine (`injection`, `pii_masking`, `rbac`, `tool_authz`, `approval_workflow`), Tool Sandbox (`@require_tool_auth`, `file_reader`, `db_query`), Red-Team Tests T01–T07 & khởi tạo Hardened Frontend UI (`ChatUI`, `ApprovalQueue`, `SecurityLogs`).
-- [ ] **Chặng 4**: Kết nối `PydanticAI` Agent Runtime (`app/agent/`) và FastAPI Security Gateway (`app/api/v1/{chat,approvals,admin}.py`, `main.py`).
-- [ ] **Chặng 5**: Tích hợp End-to-End Frontend ↔ Backend ↔ Project 02 (AIGuard SOC) qua Docker Compose & PostgreSQL Least-Privilege Roles.
+- [x] **Chặng 3**: Security Engine (`injection`, `pii_masking`, `rbac`, `tool_authz`, `approval_workflow`), Tool Sandbox (`@require_tool_auth`, `file_reader`, `db_query`), Red-Team Tests T01–T07 & Hardened Frontend UI (`ChatUI`, `ApprovalQueue`, `SecurityLogs`).
+- [x] **Chặng 4**: Hoàn thiện Project 01 (`01-secure-agent`) — `PydanticAI` Agent Runtime (`app/agent/`), FastAPI Security Gateway (`deps.py`, `auth.py`, `chat.py`, `approvals.py`, `admin.py`, `main.py`), Login JWT In-Memory trên Frontend, Dockerfiles đa tầng + `nginx.conf` và bộ test E2E/Concurrency/Fail-Closed.
+- [ ] **Chặng 5**: Triển khai Project 02 (AIGuard SOC) và tích hợp End-to-End qua Docker Compose & PostgreSQL Least-Privilege Roles.

@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
 
+from pydantic_ai import RunContext
 from security_event import ThreatID
 from sqlalchemy import text
 
@@ -177,7 +177,7 @@ def validate_readonly_select_sql(
 
 
 @require_tool_auth(risk_level=ToolRiskLevel.HIGH, tool_name="db_query")
-async def execute_safe_db_query(ctx: Any, sql_query: str) -> str:
+async def execute_safe_db_query(ctx: RunContext[ToolExecutionDeps], sql_query: str) -> str:
     """Thực thi truy vấn SELECT chỉ-đọc sau khi đã vượt qua HITL Approval và SQL Validator."""
     deps: ToolExecutionDeps = extract_tool_deps(ctx)
     allowed_tables = DEFAULT_ALLOWED_SQL_TABLES | deps.extra_allowed_sql_tables

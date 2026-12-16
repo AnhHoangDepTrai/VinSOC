@@ -1,10 +1,17 @@
-"""Async SQLAlchemy engine, session factory, advisory locking, and DB immutability triggers."""
+"""Tầng kết nối Async SQLAlchemy, khóa tuần tự Hash Chain và Trigger bất biến DB (T08).
+
+Trust Boundary:
+- Dùng khóa tuần tự (`pg_advisory_xact_lock` trên PostgreSQL / `WeakKeyDictionary` Lock trên SQLite)
+  để chống Race Condition đứt chuỗi băm khi nhiều request ghi Audit Log cùng thời điểm.
+- Cài đặt Trigger ở ngay tầng cơ sở dữ liệu nhằm chặn UPDATE/DELETE cả khi kẻ tấn công bỏ qua ORM.
+"""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import (
@@ -18,7 +25,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import Settings, get_settings
 
-# Deterministic constraint naming conventions for Alembic migrations
+# Quy ước đặt tên constraint nhất quán để Alembic sinh migration ổn định
 NAMING_CONVENTION: dict[str, str] = {
     "ix": "ix_%(column_0_label)s",
     "uq": "uq_%(table_name)s_%(column_0_name)s",
@@ -27,21 +34,36 @@ NAMING_CONVENTION: dict[str, str] = {
     "pk": "pk_%(table_name)s",
 }
 
-# Fixed 64-bit PostgreSQL advisory lock namespace for serializing audit hash-chain appends
+# Khóa tư vấn (advisory lock) 64-bit cố định trên PostgreSQL để tuần tự hóa ghi Audit Log
 _PG_AUDIT_CHAIN_LOCK_ID = 7_100_000_008
 
-# Process-local fallback lock when running against SQLite (dev / unit / red-team tests)
-_SQLITE_AUDIT_CHAIN_LOCK = asyncio.Lock()
+# Khóa theo từng event loop cho SQLite (tránh lỗi Lock bound to different event loop khi test)
+_SQLITE_AUDIT_CHAIN_LOCKS: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    WeakKeyDictionary()
+)
+
+
+def _get_sqlite_audit_chain_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _SQLITE_AUDIT_CHAIN_LOCKS.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _SQLITE_AUDIT_CHAIN_LOCKS[loop] = lock
+    return lock
 
 
 class Base(DeclarativeBase):
-    """Base declarative class shared by all SQLAlchemy ORM models."""
+    """Lớp cơ sở (DeclarativeBase) dùng chung cho toàn bộ ORM model."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def create_engine_from_settings(settings: Settings | None = None) -> AsyncEngine:
-    """Build an AsyncEngine tailored for PostgreSQL (asyncpg) or SQLite (aiosqlite)."""
+    """Khởi tạo AsyncEngine phù hợp cho PostgreSQL (asyncpg) hoặc SQLite (aiosqlite).
+
+    Why: SQLite tắt kiểm tra khóa ngoại theo mặc định nên cần bật tường minh PRAGMA foreign_keys
+    và WAL mode để tăng độ an toàn toàn vẹn dữ liệu khi chạy test cục bộ.
+    """
     cfg = settings or get_settings()
 
     if cfg.is_sqlite:
@@ -70,7 +92,7 @@ def create_engine_from_settings(settings: Settings | None = None) -> AsyncEngine
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """Create a configured async_sessionmaker bound to the given engine."""
+    """Tạo `async_sessionmaker` gắn vào engine (tắt expire_on_commit tránh lỗi lazy-load async)."""
     return async_sessionmaker(
         bind=engine,
         class_=AsyncSession,
@@ -84,17 +106,17 @@ AsyncSessionLocal = create_session_factory(engine)
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
-    """FastAPI dependency yielding an async database session."""
+    """Dependency cung cấp một phiên AsyncSession cho mỗi request."""
     async with AsyncSessionLocal() as session:
         yield session
 
 
 @asynccontextmanager
 async def acquire_audit_chain_lock(session: AsyncSession) -> AsyncIterator[None]:
-    """Serialize hash-chain writes to eliminate forked-chain race conditions under concurrency.
+    """Khóa tuần tự thao tác ghi Audit Log để loại bỏ hoàn toàn race condition phân nhánh chuỗi.
 
-    - PostgreSQL: uses transaction-scoped `pg_advisory_xact_lock`, safe across multiple workers.
-    - SQLite: uses an asyncio.Lock for deterministic serialization in local/test runs.
+    - PostgreSQL: dùng `pg_advisory_xact_lock` theo transaction (tự mở khi commit/rollback).
+    - SQLite: dùng `asyncio.Lock` theo từng event loop cho môi trường dev/test cục bộ.
     """
     dialect_name = session.bind.dialect.name if session.bind is not None else ""
     if dialect_name == "postgresql":
@@ -104,15 +126,15 @@ async def acquire_audit_chain_lock(session: AsyncSession) -> AsyncIterator[None]
         )
         yield
     else:
-        async with _SQLITE_AUDIT_CHAIN_LOCK:
+        async with _get_sqlite_audit_chain_lock():
             yield
 
 
 async def install_audit_immutability_triggers(conn: AsyncConnection) -> None:
-    """Install database-level triggers forbidding UPDATE and DELETE on audit_logs (T08).
+    """Cài đặt Trigger tầng DB cấm tuyệt đối lệnh UPDATE và DELETE trên bảng `audit_logs` (T08).
 
-    Works on both PostgreSQL (production) and SQLite (tests) so even raw SQL mutations
-    outside SQLAlchemy ORM are rejected at the storage engine boundary.
+    Hỗ trợ cả PostgreSQL (production) lẫn SQLite (test) để ngay cả câu SQL thô chạy ngoài ORM
+    cũng bị storage engine từ chối tại chỗ.
     """
     dialect_name = conn.dialect.name
 
@@ -169,8 +191,8 @@ async def install_audit_immutability_triggers(conn: AsyncConnection) -> None:
 
 
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
-    """Create schema tables and enforce database-level audit append-only triggers."""
-    import app.models  # noqa: F401  # Ensure all ORM models register on Base.metadata
+    """Khởi tạo toàn bộ bảng ORM và kích hoạt Trigger bảo vệ tính bất biến cho `audit_logs`."""
+    import app.models  # noqa: F401  # Nạp toàn bộ ORM model vào Base.metadata trước khi tạo bảng
 
     active_engine = target_engine or engine
     async with active_engine.begin() as conn:
