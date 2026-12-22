@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- CSP bảo vệ XSS trên SOC Dashboard (không inline script, không object) -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:8002 http://127.0.0.1:8002; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AIGuard SOC — Cyber Security Monitoring &amp; RAG Copilot</title>
+  </head>
+  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-cyan-500/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

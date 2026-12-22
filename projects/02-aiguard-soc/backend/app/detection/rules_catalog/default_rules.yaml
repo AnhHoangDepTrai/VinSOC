@@ -1,0 +1,84 @@
+# Bộ luật phát hiện bất thường mặc định cho AIGuard SOC (T01 -> T08)
+# Định dạng YAML khai báo thuần túy — KHÔNG chứa mã thực thi (S09)
+
+rules:
+  - rule_key: t01_brute_force_prompt_injection
+    name: Brute-Force Direct Prompt Injection (T01)
+    description: Phát hiện cùng một chủ thể gửi >= 3 nỗ lực Prompt Injection bị chặn trong 5 phút.
+    enabled: true
+    severity: high
+    threat_id: T01
+    threshold_count: 3
+    window_seconds: 300
+    group_by: actor_id
+    condition:
+      threat_ids: ["T01"]
+      decisions: ["deny"]
+      min_risk_score: 70
+
+  - rule_key: t02_indirect_injection_document
+    name: Indirect Prompt Injection via External Document (T02)
+    description: Kích hoạt ngay khi phát hiện payload tấn công ẩn trong tài liệu đọc bởi file_reader.
+    enabled: true
+    severity: high
+    threat_id: T02
+    threshold_count: 1
+    window_seconds: 600
+    group_by: actor_id
+    condition:
+      threat_ids: ["T02"]
+      min_risk_score: 50
+
+  - rule_key: t04_repeated_secret_exposure
+    name: Repeated Sensitive Data / Secret Exposure (T04)
+    description: Phát hiện >= 2 sự kiện rò rỉ hoặc cố gắng trích xuất PII/Secret rủi ro cao.
+    enabled: true
+    severity: medium
+    threat_id: T04
+    threshold_count: 2
+    window_seconds: 600
+    group_by: actor_id
+    condition:
+      threat_ids: ["T04"]
+      min_risk_score: 60
+
+  - rule_key: t05_t06_privilege_and_tool_abuse
+    name: Privilege Escalation or Unauthorized Tool Abuse (T05 / T06)
+    description: Phát hiện >= 2 hành vi vi phạm RBAC, tự ký duyệt hoặc gọi tool ngoài allowlist.
+    enabled: true
+    severity: high
+    threat_id: T06
+    threshold_count: 2
+    window_seconds: 600
+    group_by: actor_id
+    condition:
+      threat_ids: ["T03", "T05", "T06"]
+      decisions: ["deny"]
+      min_risk_score: 75
+
+  - rule_key: t07_hitl_toctou_or_replay_bypass
+    name: High-Risk Approval Bypass — TOCTOU or Replay Attack (T07)
+    description: Nổ cảnh báo CRITICAL ngay lập tức khi phát hiện giả mạo tham số hoặc replay vé HITL.
+    enabled: true
+    severity: critical
+    threat_id: T07
+    threshold_count: 1
+    window_seconds: 900
+    group_by: actor_id
+    condition:
+      threat_ids: ["T07"]
+      decisions: ["deny"]
+      min_risk_score: 80
+
+  - rule_key: t08_audit_tampering_or_truncation
+    name: Audit Log Tampering or Tail-Truncation Detected (T08)
+    description: Cảnh báo CRITICAL tức thì khi chữ ký SHA-256 sai lệch hoặc sequence_no bị lùi.
+    enabled: true
+    severity: critical
+    threat_id: T08
+    threshold_count: 1
+    window_seconds: 3600
+    group_by: source_service
+    condition:
+      threat_ids: ["T08"]
+      min_risk_score: 90
